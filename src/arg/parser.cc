@@ -103,6 +103,7 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
       if (content == BUILTIN_HELP_ARG_LONG) {
         *status = ParseStatus::HelpRequested;
         help_command_ = level;
+        help_scope_ = scope;
         return true;
       } else if (content == BUILTIN_VERSION_ARG_LONG) {
         *status = ParseStatus::VersionRequested;
@@ -145,6 +146,7 @@ bool Parser::short_options(const std::vector<const Command*>& scope,
         if (c == BUILTIN_HELP_ARG_SHORT) {
           *status = ParseStatus::HelpRequested;
           help_command_ = level;
+          help_scope_ = scope;
           return true;
         } else if (c == BUILTIN_VERSION_ARG_SHORT) {
           *status = ParseStatus::VersionRequested;
@@ -311,6 +313,7 @@ ParseStatus Parser::parse_impl(ParseContext& ctx) {
 
   errors_.clear();
   help_command_ = nullptr;
+  help_scope_.clear();
   bool stop_parsing_flags = false;
 
   // Command scope, outermost first. Descending into a subcommand appends to

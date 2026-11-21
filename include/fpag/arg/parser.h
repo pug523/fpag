@@ -97,7 +97,13 @@ class Parser {
     // matched (a subcommand when selected); otherwise the root command.
     const Command& command =
         help_command_ != nullptr ? *help_command_ : root_cmd_;
-    return std::move(f)(command, color_style);
+    std::vector<const Command*> ancestors;
+    for (const Command* const level : help_scope_) {
+      if (level != &command) {
+        ancestors.push_back(level);
+      }
+    }
+    return std::move(f)(HelpContext{command, ancestors}, color_style);
   }
 
   template <VersionFormatter F = DefaultVersionFormatter>
@@ -161,6 +167,9 @@ class Parser {
   // Command level where --help/-h last matched (for help_message()).
   // Reset on every parse_impl run; null means the root command.
   const Command* help_command_ = nullptr;
+  // The scope at that moment, outermost first. A subcommand's help has
+  // to render the flags of the commands it was reached through.
+  std::vector<const Command*> help_scope_ = {};
 };
 
 }  // namespace arg

@@ -97,8 +97,9 @@ void render_option_line(std::back_insert_iterator<std::string> out,
 }  // namespace
 
 std::string DefaultHelpFormatter::operator()(
-    const Command& command,
+    const HelpContext& context,
     term::ColorStyle color_style) const {
+  const Command& command = context.command;
   std::string result;
 
   constexpr usize MARGIN = 512;
@@ -161,21 +162,50 @@ std::string DefaultHelpFormatter::operator()(
 
   fmt::format_to(out, "\n{}{}Options{}:\n", bold, underline, reset);
 
-  // Calculate option alignment column width
+  // A command inherits the flags of every command it was reached
+  // through. Their help belongs here too, in a section of its own so a
+  // reader can tell them from the flags this command declares.
+  std::vector<std::string_view> seen;
+  std::vector<const Arg*> inherited;
+  for (const Command* const ancestor : context.ancestors) {
+    for (const Arg& arg : ancestor->args()) {
+      if (std::find(seen.begin(), seen.end(), arg.name()) == seen.end()) {
+        seen.push_back(arg.name());
+        inherited.push_back(&arg);
+      }
+    }
+  }
+
+  // Calculate option alignment column width over both sections, so the
+  // descriptions line up whichever section a flag appears in.
   usize max_opt_width = MIN_DESCRIPTION_MARGIN;
   std::vector<std::string> opt_specs;
   opt_specs.reserve(command.args().size());
-
-  for (const auto& arg : command.args()) {
+  for (const Arg& arg : command.args()) {
     opt_specs.push_back(format_option_spec(arg));
     max_opt_width = std::max(max_opt_width, opt_specs.back().size());
+  }
+  std::vector<std::string> inherited_specs;
+  inherited_specs.reserve(inherited.size());
+  for (const Arg* const arg : inherited) {
+    inherited_specs.push_back(format_option_spec(*arg));
+    max_opt_width = std::max(max_opt_width, inherited_specs.back().size());
   }
 
   // Render user options
   for (usize i = 0; i < command.args().size(); ++i) {
-    const auto& arg = command.args()[i];
+    const Arg& arg = command.args()[i];
     render_option_line(out, opt_specs[i], max_opt_width, arg.help(),
                        arg.default_value(), arg.is_required(), color_style);
+  }
+
+  if (!inherited.empty()) {
+    fmt::format_to(out, "\n{}{}Global options{}:\n", bold, underline, reset);
+    for (usize i = 0; i < inherited.size(); ++i) {
+      const Arg& arg = *inherited[i];
+      render_option_line(out, inherited_specs[i], max_opt_width, arg.help(),
+                         arg.default_value(), arg.is_required(), color_style);
+    }
   }
 
   // Render built-in options

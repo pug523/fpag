@@ -436,6 +436,28 @@ TEST_CASE("Parser builtin help and version triggers", "[arg][parser]") {
   }
 }
 
+TEST_CASE("Subcommand help names the flags it inherits", "[arg][parser]") {
+  Parser parser(
+      CommandBuilder("app", "1.0.0")
+          .add_arg(ArgBuilder("verbose").is_flag(true).help("Be noisy").build())
+          .add_subcommand(
+              CommandBuilder("build")
+                  .add_arg(
+                      ArgBuilder("fast").is_flag(true).help("Go fast").build())
+                  .build())
+          .build());
+  Matches matches;
+  const std::string_view args[] = {"app", "build", "--help"};
+
+  REQUIRE(parser.parse(args, &matches) == ParseStatus::HelpRequested);
+  const std::string text = parser.help_message();
+  CHECK(text.find("Global options") != std::string::npos);
+  CHECK(text.find("--verbose") != std::string::npos);
+  CHECK(text.find("Be noisy") != std::string::npos);
+  CHECK(text.find("--fast") != std::string::npos);
+  CHECK(text.find("Go fast") != std::string::npos);
+}
+
 TEST_CASE("Parser reports errors for unknown and missing options",
           "[arg][parser]") {
   Parser parser(CommandBuilder("app", "1.0.0")
