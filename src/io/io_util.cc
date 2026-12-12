@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <span>
+#include <utility>
 #include <string>
 
 #include "fpag/base/limits.h"
@@ -21,6 +22,7 @@
 
 #include <vector>
 #elif FPAG_BUILD_FLAG(IS_OS_POSIX)
+#include <dirent.h>
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -110,6 +112,71 @@ bool is_dir(const std::string& dir_name) {
 #elif FPAG_BUILD_FLAG(IS_OS_POSIX)
   struct stat buffer;
   return (::stat(ptr, &buffer) == 0) && S_ISDIR(buffer.st_mode);
+#endif
+}
+
+std::string current_working_directory() {
+  std::vector<char> buffer(4096);
+  while (true) {
+#if FPAG_BUILD_FLAG(IS_OS_WIN)
+    char* result =
+        ::_getcwd(buffer.data(), static_cast<i32>(buffer.size()));
+#else
+    char* result = ::getcwd(buffer.data(), buffer.size());
+#endif
+    if (result != nullptr) {
+      return buffer.data();
+    }
+    if (errno != ERANGE) {
+      return "";
+    }
+    buffer.resize(buffer.size() * 2);
+  }
+}
+
+bool list_directory(const std::string& dir_name,
+                    std::vector<std::pair<std::string, bool>>& entries) {
+  entries.clear();
+#if FPAG_BUILD_FLAG(IS_OS_WIN)
+  const std::string pattern = dir_name + "\\*";
+  WIN32_FIND_DATAA data {};
+  const HANDLE handle = ::FindFirstFileA(pattern.c_str(), &data);
+  if (handle == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  do {
+    const std::string name(data.cFileName);
+    if (name == "." || name == "..") {
+      continue;
+    }
+    entries.emplace_back(
+        name, (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+  } while (::FindNextFileA(handle, &data) != 0);
+  ::FindClose(handle);
+  return true;
+#else
+  DIR* const handle = ::opendir(dir_name.c_str());
+  if (handle == nullptr) {
+    return false;
+  }
+  while (const dirent* const entry = ::readdir(handle)) {
+    const std::string name(entry->d_name);
+    if (name == "." || name == "..") {
+      continue;
+    }
+    bool is_directory = entry->d_type == DT_DIR;
+    if (entry->d_type == DT_UNKNOWN) {
+      struct stat info {};
+      std::string full = dir_name;
+      full += '/';
+      full += name;
+      is_directory =
+          ::stat(full.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+    }
+    entries.emplace_back(name, is_directory);
+  }
+  ::closedir(handle);
+  return true;
 #endif
 }
 

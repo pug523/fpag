@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "fpag/base/numeric.h"
 
@@ -15,6 +17,10 @@ namespace io {
 
 bool is_file(const std::string& file_name);
 bool is_dir(const std::string& dir_name);
+
+// The process's current working directory in the host's spelling, or
+// empty when it cannot be read.
+std::string current_working_directory();
 
 i32 open(const std::string& path, i32 flags, i32 mode);
 i32 open(const std::string& path, i32 flags);
@@ -26,6 +32,12 @@ bool create_directory(const std::string& path, bool exist_ok = true);
 
 bool remove_file(const std::string& path);
 bool remove_directory(const std::string& path);
+
+// The entries of `dir_name` as (name, is_directory) pairs, without the
+// "." and ".." entries a listing yields. False when the directory
+// cannot be opened; `entries` is then empty.
+bool list_directory(const std::string& dir_name,
+                    std::vector<std::pair<std::string, bool>>& entries);
 
 bool rename_file(const std::string& old_path, const std::string& new_path);
 

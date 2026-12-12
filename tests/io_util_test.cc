@@ -5,11 +5,14 @@
 #include "fpag/io/io_util.h"
 
 #include <string>
+#include <utility>
+#include <vector>
 #include <string_view>
 
 #include "catch2/catch_test_macros.hpp"
 #include "fpag/base/numeric.h"
 #include "fpag/build/build_flag.h"
+#include "fpag/io/temp_dir.h"
 
 #if FPAG_BUILD_FLAG(IS_OS_WIN)
 #include <io.h>
@@ -138,6 +141,33 @@ TEST_CASE("Reading a closed descriptor reports zero at end of file", "[io]") {
   char buffer[8];
   const isize count = read(pipe.read_fd, buffer, sizeof(buffer));
   CHECK(count == 0);
+}
+
+
+TEST_CASE("The current working directory reads back", "[io]") {
+  CHECK(!current_working_directory().empty());
+}
+
+TEST_CASE("Listing a directory names its files and subdirectories", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_list_");
+  REQUIRE(dir.write_file("entry.txt", "x"));
+  REQUIRE(dir.make_dir("subdir"));
+
+  std::vector<std::pair<std::string, bool>> entries;
+  REQUIRE(list_directory(std::string(dir.path()), entries));
+  CHECK(entries.size() == 2);
+  bool saw_file = false;
+  bool saw_dir = false;
+  for (const auto& [name, is_directory] : entries) {
+    saw_file = saw_file || (name == "entry.txt" && !is_directory);
+    saw_dir = saw_dir || (name == "subdir" && is_directory);
+  }
+  CHECK(saw_file);
+  CHECK(saw_dir);
+
+  std::vector<std::pair<std::string, bool>> missing;
+  CHECK(!list_directory(dir.join("absent"), missing));
+  CHECK(missing.empty());
 }
 
 #endif  // !FPAG_BUILD_FLAG(IS_OS_ASMJS
