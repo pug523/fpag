@@ -7,8 +7,8 @@
 #include <cerrno>
 #include <cstdio>
 #include <span>
-#include <utility>
 #include <string>
+#include <utility>
 
 #include "fpag/base/limits.h"
 #include "fpag/base/numeric.h"
@@ -119,8 +119,7 @@ std::string current_working_directory() {
   std::vector<char> buffer(4096);
   while (true) {
 #if FPAG_BUILD_FLAG(IS_OS_WIN)
-    char* result =
-        ::_getcwd(buffer.data(), static_cast<i32>(buffer.size()));
+    char* result = ::_getcwd(buffer.data(), static_cast<i32>(buffer.size()));
 #else
     char* result = ::getcwd(buffer.data(), buffer.size());
 #endif
@@ -139,7 +138,7 @@ bool list_directory(const std::string& dir_name,
   entries.clear();
 #if FPAG_BUILD_FLAG(IS_OS_WIN)
   const std::string pattern = dir_name + "\\*";
-  WIN32_FIND_DATAA data {};
+  WIN32_FIND_DATAA data{};
   const HANDLE handle = ::FindFirstFileA(pattern.c_str(), &data);
   if (handle == INVALID_HANDLE_VALUE) {
     return false;
@@ -166,12 +165,11 @@ bool list_directory(const std::string& dir_name,
     }
     bool is_directory = entry->d_type == DT_DIR;
     if (entry->d_type == DT_UNKNOWN) {
-      struct stat info {};
+      struct stat info{};
       std::string full = dir_name;
       full += '/';
       full += name;
-      is_directory =
-          ::stat(full.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+      is_directory = ::stat(full.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
     }
     entries.emplace_back(name, is_directory);
   }

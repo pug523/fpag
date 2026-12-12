@@ -5,9 +5,9 @@
 #include "fpag/io/io_util.h"
 
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
-#include <string_view>
 
 #include "catch2/catch_test_macros.hpp"
 #include "fpag/base/numeric.h"
@@ -142,7 +142,6 @@ TEST_CASE("Reading a closed descriptor reports zero at end of file", "[io]") {
   const isize count = read(pipe.read_fd, buffer, sizeof(buffer));
   CHECK(count == 0);
 }
-
 
 TEST_CASE("The current working directory reads back", "[io]") {
   CHECK(!current_working_directory().empty());
