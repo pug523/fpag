@@ -124,8 +124,10 @@ class ArgBuilder {
     return std::move(*this);
   }
 
-  /// Sets the placeholder name for the value in help text (e.g., "FILE" in
-  /// --output FILE).
+  /// Sets the placeholder shown for the value in help text (e.g., "FILE"
+  /// in --output FILE). When set, help shows it in place of any choice
+  /// list; when unset, the choices are shown, and a plain name with no
+  /// choices shows "value".
   inline constexpr ArgBuilder& value_name(std::string_view v) & {
     state_.value_name = v;
     return *this;
@@ -136,7 +138,8 @@ class ArgBuilder {
     return std::move(*this);
   }
 
-  /// Restricts valid input options to a fixed list of allowed strings.
+  /// Restricts valid input options to a fixed list of allowed strings. The
+  /// list appears in help text unless `value_name` is set.
   inline ArgBuilder& choices(std::vector<std::string>&& c) & {
     state_.choices = std::move(c);
     return *this;

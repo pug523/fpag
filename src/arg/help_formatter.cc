@@ -46,7 +46,9 @@ std::string format_option_spec(const Arg& arg) {
 
   if (!arg.is_flag()) {
     opt_spec += " <";
-    if (!arg.choices().empty()) {
+    if (!arg.value_name().empty()) {
+      opt_spec += arg.value_name();
+    } else if (!arg.choices().empty()) {
       for (usize i = 0; i < arg.choices().size(); ++i) {
         if (i > 0) {
           opt_spec += '|';
@@ -54,7 +56,7 @@ std::string format_option_spec(const Arg& arg) {
         opt_spec += arg.choices()[i];
       }
     } else {
-      opt_spec += arg.value_name().empty() ? "value" : arg.value_name();
+      opt_spec += "value";
     }
     opt_spec += '>';
   }
