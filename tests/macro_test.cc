@@ -501,6 +501,8 @@ TEST_CASE("Macro type conversion failure is reported", "[arg][macro]") {
     CHECK(errors[0].code == ErrorCode::InvalidValue);
     CHECK(errors[0].context == "port");
     CHECK(errors[0].value == "invalid_number");
+    CHECK(errors[0].argument_index == 1);
+    CHECK(errors[0].value_index == 2);
   }
 }
 

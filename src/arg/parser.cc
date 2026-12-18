@@ -41,8 +41,11 @@ std::string_view get_from_span(const void* ctx, usize index) {
 
 void Parser::add_error(ErrorCode code,
                        std::string&& context_arg,
-                       std::string&& value_arg) {
-  errors_.emplace_back(code, std::move(context_arg), std::move(value_arg));
+                       std::string&& value_arg,
+                       usize argument_index,
+                       usize value_index) {
+  errors_.emplace_back(code, std::move(context_arg), std::move(value_arg),
+                       argument_index, value_index);
 }
 
 bool Parser::is_valid_choice(const Arg& arg, std::string_view value) const {
@@ -63,6 +66,8 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
                          ParseContext& ctx,
                          ParseStatus* status) {
   const std::string_view content = raw_arg.substr(2);  // Strip "--"
+  const usize option_index = *i;
+  usize value_index = option_index;
 
   // Innermost level first: a level's own flags win over builtins, then
   // builtins (if enabled), then outer levels.
@@ -77,7 +82,8 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
                     : arg->default_value();
       } else if (arg->is_flag()) {
         if (equal_pos != std::string_view::npos) {
-          add_error(ErrorCode::FlagTakesNoValue, fmt::format("--{}", key));
+          add_error(ErrorCode::FlagTakesNoValue, fmt::format("--{}", key), "",
+                    option_index);
           return false;
         }
         value = "1";
@@ -87,19 +93,20 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
         } else {
           if (*i + 1 >= ctx.args.size || ctx.args[*i + 1].empty()) {
             add_error(ErrorCode::MissingValueForOption,
-                      fmt::format("--{}", key));
+                      fmt::format("--{}", key), "", option_index);
             return false;
           }
           value = ctx.args[++*i];
+          value_index = *i;
         }
       }
 
       if (!is_valid_choice(*arg, value)) {
         add_error(ErrorCode::InvalidChoice, std::string(arg->name()),
-                  std::string(value));
+                  std::string(value), option_index, value_index);
         return false;
       }
-      ctx.matches->add(arg->name(), value);
+      ctx.matches->add(arg->name(), value, option_index, value_index);
       return false;
     }
 
@@ -124,7 +131,7 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
     }
     return false;
   }
-  add_error(ErrorCode::UnknownLongOption, std::string(key));
+  add_error(ErrorCode::UnknownLongOption, std::string(key), "", option_index);
   return false;
 }
 
@@ -134,6 +141,8 @@ bool Parser::short_options(const std::vector<const Command*>& scope,
                            ParseContext& ctx,
                            ParseStatus* status) {
   const std::string_view current = raw_arg.substr(1);  // Strip '-'
+  const usize option_index = *i;
+  usize value_index = option_index;
 
   for (usize c_idx = 0; c_idx < current.size(); ++c_idx) {
     const char c = current[c_idx];
@@ -168,7 +177,8 @@ bool Parser::short_options(const std::vector<const Command*>& scope,
         return false;
       }
 
-      add_error(ErrorCode::UnknownShortOption, std::string(&c, 1));
+      add_error(ErrorCode::UnknownShortOption, std::string(&c, 1), "",
+                option_index);
       return false;
     }
 
@@ -193,19 +203,21 @@ bool Parser::short_options(const std::vector<const Command*>& scope,
         c_idx = current.size();  // Consume rest as value
       } else {
         if (*i + 1 >= ctx.args.size || ctx.args[*i + 1].empty()) {
-          add_error(ErrorCode::MissingValueForOption, fmt::format("-{}", c));
+          add_error(ErrorCode::MissingValueForOption, fmt::format("-{}", c), "",
+                    option_index);
           return false;
         }
         value = ctx.args[++*i];
+        value_index = *i;
       }
     }
 
     if (!is_valid_choice(*arg, value)) {
       add_error(ErrorCode::InvalidChoice, std::string(arg->name()),
-                std::string(value));
+                std::string(value), option_index, value_index);
       return false;
     }
-    ctx.matches->add(arg->name(), value);
+    ctx.matches->add(arg->name(), value, option_index, value_index);
   }
   return false;
 }

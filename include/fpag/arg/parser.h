@@ -142,7 +142,9 @@ class Parser {
 
   void add_error(ErrorCode code,
                  std::string&& context_arg = "",
-                 std::string&& value_arg = "");
+                 std::string&& value_arg = "",
+                 usize argument_index = NO_ARGUMENT_INDEX,
+                 usize value_index = NO_ARGUMENT_INDEX);
 
   // Flag lookup walks the scope innermost-first: a subcommand's own flags
   // win, then outer levels (so root-level globals work after a subcommand).

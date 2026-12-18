@@ -10,9 +10,18 @@
 #include <vector>
 
 #include "fpag/arg/converter.h"
+#include "fpag/arg/parse_error.h"
+#include "fpag/base/numeric.h"
 #include "fpag/base/result.h"
 
 namespace arg {
+
+struct MatchedValue {
+  std::string_view name;
+  std::string_view value;
+  usize argument_index = NO_ARGUMENT_INDEX;
+  usize value_index = NO_ARGUMENT_INDEX;
+};
 
 class Matches {
  public:
@@ -26,7 +35,32 @@ class Matches {
   Matches& operator=(Matches&&) noexcept = default;
 
   inline void add(std::string_view name, std::string_view value) {
-    values_.emplace_back(name, value);
+    values_.push_back(MatchedValue{name, value});
+  }
+
+  inline void add(std::string_view name,
+                  std::string_view value,
+                  usize argument_index,
+                  usize value_index) {
+    values_.push_back(MatchedValue{name, value, argument_index, value_index});
+  }
+
+  inline usize argument_index(std::string_view name) const {
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
+        return entry.argument_index;
+      }
+    }
+    return NO_ARGUMENT_INDEX;
+  }
+
+  inline usize value_index(std::string_view name) const {
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
+        return entry.value_index;
+      }
+    }
+    return NO_ARGUMENT_INDEX;
   }
 
   inline void add_positional(std::string_view value) {
@@ -34,8 +68,8 @@ class Matches {
   }
 
   inline bool has(std::string_view name) const {
-    for (const auto& [n, v] : values_) {
-      if (n == name) {
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
         return true;
       }
     }
@@ -48,9 +82,9 @@ class Matches {
     static_assert(Parsable<T>,
                   "Type T is not supported by arg::Matches. "
                   "Please specialize arg::Converter<T>.");
-    for (const auto& [n, value] : values_) {
-      if (n == name) {
-        return Converter<T>::from_string(value);
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
+        return Converter<T>::from_string(entry.value);
       }
     }
     return base::make_err(GetError::OutOfRange);
@@ -64,9 +98,9 @@ class Matches {
     std::vector<T> results;
     bool found = false;
 
-    for (const auto& [n, v] : values_) {
-      if (n == name) {
-        base::Result<T, GetError> res = Converter<T>::from_string(v);
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
+        base::Result<T, GetError> res = Converter<T>::from_string(entry.value);
         if (res.is_err()) {
           return base::make_err(std::move(res).unwrap_err());
         }
@@ -106,7 +140,7 @@ class Matches {
  private:
   // Using vector for fast contiguous memory access
   // (faster than map for small N)
-  std::vector<std::pair<std::string_view, std::string_view>> values_;
+  std::vector<MatchedValue> values_;
   std::vector<std::string_view> positionals_;
   std::vector<std::string_view> command_path_;
 };

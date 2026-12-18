@@ -422,6 +422,19 @@ TEST_CASE("Parser handles choices restriction", "[arg][parser]") {
     CHECK(status == ParseStatus::Error);
     REQUIRE_FALSE(parser.errors().empty());
     CHECK(parser.errors()[0].code == ErrorCode::InvalidChoice);
+    CHECK(parser.errors()[0].argument_index == 1);
+    CHECK(parser.errors()[0].value_index == 2);
+  }
+
+  SECTION("Invalid inline choice points at one token") {
+    Matches matches;
+    const std::string_view args[] = {"app", "--mode=ultra"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    CHECK(status == ParseStatus::Error);
+    REQUIRE_FALSE(parser.errors().empty());
+    CHECK(parser.errors()[0].argument_index == 1);
+    CHECK(parser.errors()[0].value_index == 1);
   }
 }
 
@@ -442,6 +455,8 @@ TEST_CASE("Parser required arguments verification", "[arg][parser]") {
     CHECK(status == ParseStatus::Error);
     REQUIRE_FALSE(parser.errors().empty());
     CHECK(parser.errors()[0].code == ErrorCode::MissingRequiredArgument);
+    CHECK(parser.errors()[0].argument_index == NO_ARGUMENT_INDEX);
+    CHECK(parser.errors()[0].value_index == NO_ARGUMENT_INDEX);
   }
 
   SECTION("Succeeds when required arg is present") {
@@ -578,6 +593,8 @@ TEST_CASE("Parser reports errors for unknown and missing options",
     CHECK(status == ParseStatus::Error);
     REQUIRE_FALSE(p2.errors().empty());
     CHECK(p2.errors()[0].code == ErrorCode::MissingValueForOption);
+    CHECK(p2.errors()[0].argument_index == 1);
+    CHECK(p2.errors()[0].value_index == NO_ARGUMENT_INDEX);
   }
 
   SECTION("Missing value at end of args (short option)") {
@@ -773,6 +790,8 @@ TEST_CASE("Parser subcommand dispatch", "[arg][parser]") {
     CHECK(parser.parse(args, &matches) == ParseStatus::Error);
     REQUIRE(!parser.errors().empty());
     CHECK(parser.errors()[0].code == ErrorCode::MissingRequiredArgument);
+    CHECK(parser.errors()[0].argument_index == NO_ARGUMENT_INDEX);
+    CHECK(parser.errors()[0].value_index == NO_ARGUMENT_INDEX);
 
     Parser ok_parser = make_parser();
     Matches ok_matches;

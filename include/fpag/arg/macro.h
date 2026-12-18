@@ -56,7 +56,9 @@ struct ArgBinder {
       const std::string_view value = matches->get<std::string_view>(arg.name())
                                          .unwrap_or(std::string_view{});
       *out_error = ParseError(ErrorCode::InvalidValue, std::string(arg.name()),
-                              std::string(value));
+                              std::string(value),
+                              matches->argument_index(arg.name()),
+                              matches->value_index(arg.name()));
       return false;
     }
 
