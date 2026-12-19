@@ -16,6 +16,7 @@
 #include "fpag/arg/command.h"
 #include "fpag/arg/error_code.h"
 #include "fpag/arg/matches.h"
+#include "fpag/arg/parse_error.h"
 #include "fpag/arg/parse_status.h"
 // #include "fpag/debug/dlog.h"
 

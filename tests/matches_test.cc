@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "catch2/catch_test_macros.hpp"
 #include "fpag/arg/converter.h"
@@ -182,6 +183,24 @@ TEST_CASE("Matches get_all<T> collects multiple values", "[arg][matches]") {
     REQUIRE(res.is_err());
     CHECK(std::move(res).unwrap_err() == GetError::InvalidArgument);
   }
+}
+
+TEST_CASE("Matches find_all keeps every occurrence with its indices",
+          "[arg][matches]") {
+  Matches m;
+  m.add("deps", "a", 2, 3);
+  m.add("other", "x", 4, 4);
+  m.add("deps", "b", 5, 5);
+
+  const std::vector<MatchedValue> found = m.find_all("deps");
+  REQUIRE(found.size() == 2);
+  CHECK(found[0].value == "a");
+  CHECK(found[0].argument_index == 2);
+  CHECK(found[0].value_index == 3);
+  CHECK(found[1].value == "b");
+  CHECK(found[1].argument_index == 5);
+  CHECK(found[1].value_index == 5);
+  CHECK(m.find_all("missing").empty());
 }
 
 }  // namespace arg

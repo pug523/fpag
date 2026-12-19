@@ -63,6 +63,19 @@ class Matches {
     return NO_ARGUMENT_INDEX;
   }
 
+  // Every value recorded under `name`, in the order the parser saw
+  // them, indices included. A repeatable option's later occurrences
+  // are otherwise invisible to a caller that only asks for the first.
+  inline std::vector<MatchedValue> find_all(std::string_view name) const {
+    std::vector<MatchedValue> found;
+    for (const MatchedValue& entry : values_) {
+      if (entry.name == name) {
+        found.push_back(entry);
+      }
+    }
+    return found;
+  }
+
   inline void add_positional(std::string_view value) {
     positionals_.push_back(value);
   }
