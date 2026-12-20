@@ -72,6 +72,21 @@ TEST_CASE("an argument with neither shows a placeholder", "[arg][help]") {
   CHECK(text.find("--count <value>") != std::string::npos);
 }
 
+TEST_CASE("help formatter shows an optional-value flag as optional",
+          "[arg][help]") {
+  const Command command = CommandBuilder("app", "1.0.0")
+                              .about("app")
+                              .add_arg(ArgBuilder("level")
+                                           .optional_value()
+                                           .default_value("brief")
+                                           .choices({"brief", "full"})
+                                           .help("how much to print")
+                                           .build())
+                              .build();
+  const std::string text = render(command);
+  CHECK(text.find("--level[=brief|full]") != std::string::npos);
+}
+
 TEST_CASE("help formatter shows the value name of the parser off argument",
           "[arg][help]") {
   // A flag never carries a metavar, choices or not: the flag spelling is

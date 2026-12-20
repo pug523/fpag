@@ -25,6 +25,10 @@ struct ArgState {
   std::optional<char> short_name;
   bool is_required = false;
   bool is_flag = false;
+  // A flag that carries an optional value: `--name` records the default,
+  // `--name=value` records the value; the value never comes from the next
+  // argument, so a bare flag is always safe to write.
+  bool is_optional_value = false;
 };
 
 /// Represents an immutable command-line argument definition.
@@ -51,6 +55,7 @@ class Arg {
   inline std::span<const std::string> choices() const { return state_.choices; }
   inline bool is_required() const { return state_.is_required; }
   inline bool is_flag() const { return state_.is_flag; }
+  inline bool is_optional_value() const { return state_.is_optional_value; }
 
  private:
   ArgState state_;
@@ -189,6 +194,20 @@ class ArgBuilder {
 
   inline constexpr ArgBuilder&& is_flag(bool f = true) && {
     state_.is_flag = f;
+    return std::move(*this);
+  }
+
+  /// Makes the flag accept an optional value: `--name` records the
+  /// default (set with `default_value`), `--name=value` records the
+  /// value, and anything not in `choices` is rejected. The value never
+  /// comes from the next argument, so a bare flag is always safe to
+  /// write. Takes precedence over `is_flag` when both are set.
+  inline constexpr ArgBuilder& optional_value(bool b = true) & {
+    state_.is_optional_value = b;
+    return *this;
+  }
+  inline constexpr ArgBuilder&& optional_value(bool b = true) && {
+    state_.is_optional_value = b;
     return std::move(*this);
   }
 

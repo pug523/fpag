@@ -71,7 +71,11 @@ bool Parser::long_option(const std::vector<const Command*>& scope,
     std::string_view key = content.substr(0, equal_pos);
     if (const Arg* arg = level->find_arg_by_long(key)) {
       std::string_view value;
-      if (arg->is_flag()) {
+      if (arg->is_optional_value()) {
+        value = equal_pos != std::string_view::npos
+                    ? content.substr(equal_pos + 1)
+                    : arg->default_value();
+      } else if (arg->is_flag()) {
         if (equal_pos != std::string_view::npos) {
           add_error(ErrorCode::FlagTakesNoValue, fmt::format("--{}", key));
           return false;
@@ -169,7 +173,19 @@ bool Parser::short_options(const std::vector<const Command*>& scope,
     }
 
     std::string_view value;
-    if (arg->is_flag()) {
+    if (arg->is_optional_value()) {
+      // An attached value, `=value` or a plain remainder, or the
+      // default; the next argument is never taken.
+      if (c_idx + 1 < current.size()) {
+        value = current.substr(c_idx + 1);
+        if (!value.empty() && value.front() == '=') {
+          value.remove_prefix(1);
+        }
+        c_idx = current.size();
+      } else {
+        value = arg->default_value();
+      }
+    } else if (arg->is_flag()) {
       value = "1";
     } else {
       if (c_idx + 1 < current.size()) {

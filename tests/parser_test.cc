@@ -193,6 +193,89 @@ TEST_CASE("Parser parses long options and short options", "[arg][parser]") {
   }
 }
 
+TEST_CASE("Parser handles optional-value flags", "[arg][parser]") {
+  Parser parser(CommandBuilder("app", "1.0.0")
+                    .add_arg(ArgBuilder("color")
+                                 .long_name("color")
+                                 .optional_value()
+                                 .default_value("auto")
+                                 .choices({"auto", "always", "never"})
+                                 .build())
+                    .add_arg(ArgBuilder("level")
+                                 .short_name('l')
+                                 .optional_value()
+                                 .default_value("brief")
+                                 .choices({"brief", "full"})
+                                 .build())
+                    .build());
+
+  SECTION("A bare flag records the default") {
+    Matches matches;
+    const std::string_view args[] = {"app", "--color"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("color").unwrap() == "auto");
+  }
+
+  SECTION("An attached value is taken") {
+    Matches matches;
+    const std::string_view args[] = {"app", "--color=always"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("color").unwrap() == "always");
+  }
+
+  SECTION("An unknown attached value is rejected") {
+    Matches matches;
+    const std::string_view args[] = {"app", "--color=sometimes"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    CHECK(status == ParseStatus::Error);
+    REQUIRE_FALSE(parser.errors().empty());
+    CHECK(parser.errors()[0].code == ErrorCode::InvalidChoice);
+  }
+
+  SECTION("The following argument is never taken as the value") {
+    Matches matches;
+    const std::string_view args[] = {"app", "--color", "pos"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("color").unwrap() == "auto");
+    REQUIRE(matches.positionals().size() == 1);
+    CHECK(matches.positionals()[0] == "pos");
+  }
+
+  SECTION("A short flag takes the rest of its token as the value") {
+    Matches matches;
+    const std::string_view args[] = {"app", "-lfull"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("level").unwrap() == "full");
+  }
+
+  SECTION("A short flag takes '=value' as the value") {
+    Matches matches;
+    const std::string_view args[] = {"app", "-l=full"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("level").unwrap() == "full");
+  }
+
+  SECTION("A bare short flag records the default") {
+    Matches matches;
+    const std::string_view args[] = {"app", "-l"};
+
+    const ParseStatus status = parser.parse(args, &matches);
+    REQUIRE(status == ParseStatus::Success);
+    CHECK(matches.get<std::string_view>("level").unwrap() == "brief");
+  }
+}
+
 TEST_CASE("Parser handles boolean flags and flag bundling", "[arg][parser]") {
   Parser parser(
       CommandBuilder("app", "1.0.0")

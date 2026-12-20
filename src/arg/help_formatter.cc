@@ -44,21 +44,30 @@ std::string format_option_spec(const Arg& arg) {
     opt_spec += arg.long_name();
   }
 
-  if (!arg.is_flag()) {
-    opt_spec += " <";
+  const bool plain_flag = arg.is_flag() && !arg.is_optional_value();
+  if (!plain_flag) {
+    std::string choices;
     if (!arg.value_name().empty()) {
-      opt_spec += arg.value_name();
+      choices = std::string(arg.value_name());
     } else if (!arg.choices().empty()) {
       for (usize i = 0; i < arg.choices().size(); ++i) {
         if (i > 0) {
-          opt_spec += '|';
+          choices += '|';
         }
-        opt_spec += arg.choices()[i];
+        choices += arg.choices()[i];
       }
     } else {
-      opt_spec += "value";
+      choices = "value";
     }
-    opt_spec += '>';
+    if (arg.is_optional_value()) {
+      opt_spec += "[=";
+      opt_spec += choices;
+      opt_spec += ']';
+    } else {
+      opt_spec += " <";
+      opt_spec += choices;
+      opt_spec += '>';
+    }
   }
 
   return opt_spec;
