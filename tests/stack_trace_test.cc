@@ -241,6 +241,61 @@ TEST_CASE("StackTrace keeps every name when one is very long",
 }
 #endif
 
+// Resolution as an end-to-end property of a collected trace, frame by frame,
+// where the tests above sample one name or one address. A debug build exports
+// its symbols and carries line tables, so every frame of this binary's own
+// descent resolves to a name and, where the platform reads a line table, to
+// the file and the line it is written on. Frames from libc, which ships
+// without either, are what this deliberately does not demand.
+#if FPAG_BUILD_FLAG(IS_DEBUG)
+TEST_CASE("StackTrace resolves the frames of its own descent",
+          "[base][stack_trace]") {
+  StackTrace trace;
+  std::vector<StackTraceFrame> buffer(160);
+  trace.init(buffer.data(), 160, 2);
+  descend<LongName>(120, &trace);
+
+#if FPAG_BUILD_FLAG(IS_OS_ASMJS)
+  // The wasm build has no unwinder, so a collected trace is empty by design.
+  REQUIRE(trace.frame_count() == 0);
+#else
+  constexpr std::string_view DESCEND_NAME = "debug::descend<";
+
+  REQUIRE(trace.frame_count() > 32);
+
+  usize descend_frames = 0;
+  for (usize i = 0; i < trace.frame_count(); ++i) {
+    const StackTraceFrame& frame = trace.frames()[i];
+    if (frame.location.function_name().find(DESCEND_NAME) ==
+        std::string_view::npos) {
+      continue;
+    }
+    ++descend_frames;
+
+#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID)
+    INFO("frame " << i);
+    // -g1 puts a line table in the binary and the ELF reader reads it.
+    CHECK(frame.location.valid_file());
+    CHECK(std::string_view(frame.location.file_name())
+              .ends_with("stack_trace_test.cc"));
+    CHECK(frame.location.valid_line());
+    CHECK(frame.location.valid_column());
+#endif
+  }
+
+  CHECK(descend_frames > 32);
+
+#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID)
+  // The formatter is the only place file and line reach the output, and the
+  // checks above see the Location before it does.
+  using Catch::Matchers::ContainsSubstring;
+  REQUIRE_THAT(trace.to_string(),
+               ContainsSubstring(std::string("stack_trace_test.cc")));
+#endif
+#endif
+}
+#endif
+
 // The rest of this file is about what a single address resolves to, which on
 // Linux and Android is read out of the object file itself. A release build
 // carries no debug information to read, so the source position is a debug case;
