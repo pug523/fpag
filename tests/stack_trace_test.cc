@@ -296,11 +296,13 @@ TEST_CASE("StackTrace resolves the frames of its own descent",
 }
 #endif
 
-// The rest of this file is about what a single address resolves to, which on
-// Linux and Android is read out of the object file itself. A release build
-// carries no debug information to read, so the source position is a debug case;
-// the function name is not, because it comes from the symbol table.
-#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID)
+// The rest of this file is about what a single address resolves to: on Linux
+// and Android out of the object file itself, on Windows through dbghelp. On
+// ELF the name comes from the symbol table and survives a release build; the
+// line comes from the line table and does not, so it is a debug case, and on
+// Windows, where dbghelp reads both from the PDB, so is the name.
+#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID) || \
+    (FPAG_BUILD_FLAG(IS_OS_WIN) && FPAG_BUILD_FLAG(IS_DEBUG))
 namespace {
 
 // Resolves the address the call above it returns to, which is inside the
@@ -313,8 +315,8 @@ FPAG_NOINLINE SymbolInfo resolve_caller() {
   return Symbolicator{}.resolve(returns - 1);
 }
 
-// Local linkage, so the dynamic symbol table has no name for it and the object
-// file's own symbol table is the only place a name can come from. The line the
+// Local linkage, so no export names it: on ELF the object's own symbol table,
+// on Windows the PDB, is the only place a name can come from. The line the
 // call is written on comes back with the answer, so a test can check what the
 // address resolves to without hard coding a number a later edit would move.
 FPAG_NOINLINE SymbolInfo
@@ -348,7 +350,10 @@ TEST_CASE("Symbolication places an address at the line that called",
   REQUIRE(info.resolved);
   REQUIRE(std::string_view(info.file).ends_with(THIS_FILE));
   CHECK(info.line == call_line);
+#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID)
+  // dbghelp carries no column in its line answer.
   CHECK(info.column > 0);
+#endif
 }
 #endif
 
