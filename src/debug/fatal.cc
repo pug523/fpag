@@ -39,6 +39,11 @@ bool stack_trace_printed() {
 void fatal_crash_impl() {
 #if FPAG_BUILD_FLAG(IS_DEBUG)
 #if FPAG_BUILD_FLAG(IS_COMPILER_GCC)
+  // The trap raises SIGILL, and the handler installed for it would re-enter
+  // this path forever: a nested report, another trap, and a pending SIGILL
+  // that faults again on return. The default action is what a crash means
+  // here, and a debugger still sees the signal first.
+  ::std::signal(SIGILL, SIG_DFL);
   __builtin_trap();
 #elif FPAG_BUILD_FLAG(IS_COMPILER_MSVC)
   __debugbreak();
