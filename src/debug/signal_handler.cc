@@ -186,7 +186,8 @@ void register_signal_handlers() {
   install(SIGFPE);
   install(SIGILL);
   install(SIGBUS);
-  install(SIGALRM);
+  // SIGALRM belongs to whoever set a timer: sleep() raises it on glibc, and a
+  // report that traps the process would turn a timeout into a crash.
   // SIGKILL and SIGSTOP cannot be caught at all, and SIGINT belongs to whoever
   // is driving a debugger.
 
