@@ -18,7 +18,6 @@ struct FrameFormatOptions {
   bool show_address : 1 = true;
   bool show_function : 1 = true;
   bool show_file_line : 1 = true;
-  bool show_module : 1 = false;  // requires address_map lookup; off by default
 };
 
 // Appends the formatted representation of `frame` into `out`.

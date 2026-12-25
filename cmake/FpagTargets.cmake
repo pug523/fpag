@@ -41,7 +41,6 @@ set(FPAG_SOURCES
     src/debug/stack_trace/capture_stack_addresses.cc
     src/debug/stack_trace/demangle.cc
     src/debug/stack_trace/formatter.cc
-    src/debug/stack_trace/module_map.cc
     src/debug/stack_trace/stack_trace.cc
     src/debug/stack_trace/symbolicator.cc
     src/io/file_handle.cc
