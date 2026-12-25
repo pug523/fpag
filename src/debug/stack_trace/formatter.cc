@@ -41,10 +41,6 @@ void append_frame(std::string* out,
   }
 
   if (opts.show_file_line && !file.empty()) {
-    // if (file.empty()) {
-    //   file = "(unknown)";
-    // }
-    // out->append("\n      at ");
     out->append(" at ");
     out->append(file);
     if (frame.location.valid_line()) {

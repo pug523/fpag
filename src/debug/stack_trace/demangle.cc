@@ -62,7 +62,7 @@ std::string demangle_win(std::string_view mangled_name) {
       ::UnDecorateSymbolName(mangled_name.data(), output, sizeof(output),
                              UNDNAME_COMPLETE | UNDNAME_NO_THROW_SIGNATURES);
 
-  if (result > 0 && output[0] != '\0' && output != mangled_name.data()) {
+  if (result > 0 && output[0] != '\0') {
     return std::string(output, result);
   }
   return std::string(mangled_name);

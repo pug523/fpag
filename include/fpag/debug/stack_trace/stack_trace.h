@@ -30,7 +30,7 @@ class StackTrace {
   StackTrace& operator=(const StackTrace&) = delete;
 
 #if FPAG_BUILD_FLAG(IS_OS_ANDROID)
-  // Android has a issue with deep stack traces, so we limit it to 62.
+  // Android has an issue with deep stack traces, so we limit it to 62.
   static constexpr usize MAX_TRACE_DEPTH = 62;
 #else
   // Seems reasonable for most cases without being huge.

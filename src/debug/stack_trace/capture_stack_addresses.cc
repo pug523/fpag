@@ -170,8 +170,8 @@ FPAG_NOINLINE usize capture_stack_addresses_posix(void** out_frames,
 FPAG_NOINLINE usize capture_stack_addresses_win(void** out_frames,
                                                 usize max_depth,
                                                 usize skip) {
-  // CaptureStackBackTrace skips `FramesToSkip` frames from the top.
-  // Add 1 to also skip this function itself.
+  // CaptureStackBackTrace counts FramesToSkip from its own caller, this
+  // function, which is where the other platforms count from too.
   const USHORT captured = ::CaptureStackBackTrace(static_cast<ULONG>(skip),
                                                   static_cast<ULONG>(max_depth),
                                                   out_frames, nullptr);

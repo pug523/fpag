@@ -32,11 +32,4 @@ std::string format_frames(const StackTraceFrame* frames,
                           std::string_view prefix = "",
                           const FrameFormatOptions& opts = {});
 
-// // Formats a single frame into a human-readable string.
-// // Example output (default options):
-// //   #  3  0x00007f3a1b2c3d4e  base::StackTrace::collect_trace()
-// //           /home/user/src/debug/stack_trace/formatter.cc:21
-// std::string format_frame(const StackTraceFrame& frame,
-//                          const FrameFormatOptions& opts = {});
-
 }  // namespace debug
