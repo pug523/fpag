@@ -5,6 +5,7 @@
 #include "fpag/debug/stack_trace/stack_trace.h"
 
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "catch2/catch_test_macros.hpp"
@@ -295,6 +296,43 @@ TEST_CASE("StackTrace resolves the frames of its own descent",
 #endif
 }
 #endif
+
+// The object cache symbolication reads through is shared by every pass in
+// the process, so the first traces from several threads race to read the
+// same objects.
+TEST_CASE("Symbolication survives several threads at once",
+          "[base][stack_trace][threads]") {
+  constexpr usize WORKER_COUNT = 4;
+  constexpr usize ROUNDS = 8;
+
+  std::vector<std::vector<StackTraceFrame>> buffers(
+      WORKER_COUNT, std::vector<StackTraceFrame>(32));
+  std::vector<bool> rendered(WORKER_COUNT, true);
+
+  {
+    std::vector<std::thread> workers;
+    workers.reserve(WORKER_COUNT);
+    for (usize w = 0; w < WORKER_COUNT; ++w) {
+      workers.emplace_back([&buffers, &rendered, w] {
+        for (usize round = 0; round < ROUNDS; ++round) {
+          StackTrace trace;
+          trace.init(buffers[w].data(), 32, 2);
+          trace.collect_trace();
+          if (trace.to_string().empty()) {
+            rendered[w] = false;
+          }
+        }
+      });
+    }
+    for (std::thread& worker : workers) {
+      worker.join();
+    }
+  }
+
+  for (const bool ok : rendered) {
+    CHECK(ok);
+  }
+}
 
 // The rest of this file is about what a single address resolves to: on Linux
 // and Android out of the object file itself, on Windows through dbghelp. On

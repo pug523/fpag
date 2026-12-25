@@ -5,7 +5,6 @@
 #include "fpag/debug/stack_trace/symbolicator.h"
 
 #include <cstdint>
-#include <memory>
 
 #include "debug/dwarf/module.h"
 #include "debug/dwarf/reader.h"
@@ -33,13 +32,7 @@ namespace debug {
 
 #if FPAG_BUILD_FLAG(IS_OS_POSIX)
 
-Symbolicator::Symbolicator() {
-#if FPAG_BUILD_FLAG(IS_OS_LINUX) || FPAG_BUILD_FLAG(IS_OS_ANDROID)
-  modules_ = std::make_unique<dwarf::ModuleCache>();
-#endif
-}
-
-Symbolicator::~Symbolicator() = default;
+Symbolicator::Symbolicator() = default;
 
 SymbolInfo Symbolicator::resolve_posix(const void* address) const {
   SymbolInfo info;
@@ -58,7 +51,8 @@ SymbolInfo Symbolicator::resolve_posix(const void* address) const {
   // The object's own tables are the better answer: they name the symbols the
   // dynamic table leaves out, and they carry the line the frame came from.
   if (dl.dli_fname != nullptr && dl.dli_fname[0] != '\0') {
-    const dwarf::Module* const module = modules_->at(dl.dli_fname);
+    const dwarf::Module* const module =
+        dwarf::shared_module_cache().at(dl.dli_fname);
     if (module != nullptr && module->loaded()) {
       const u64 link_address =
           static_cast<u64>(reinterpret_cast<uintptr_t>(address)) -
@@ -98,16 +92,17 @@ SymbolInfo Symbolicator::resolve_posix(const void* address) const {
 #elif FPAG_BUILD_FLAG(IS_OS_WIN)
 
 Symbolicator::Symbolicator() {
+  // Initialized once for the process and never cleaned up: SymInitialize
+  // refuses a second call after a cleanup, so a destructor that cleaned up
+  // would leave the next Symbolicator here with nothing. The process takes
+  // the state back when it ends.
+  static const bool initialized = [] {
+    ::SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES |
+                    SYMOPT_NO_PROMPTS);
+    return ::SymInitialize(::GetCurrentProcess(), nullptr, TRUE) != 0;
+  }();
   process_handle_ = ::GetCurrentProcess();
-  ::SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES |
-                  SYMOPT_NO_PROMPTS);
-  dbghelp_initialized_ = ::SymInitialize(process_handle_, nullptr, TRUE);
-}
-
-Symbolicator::~Symbolicator() {
-  if (dbghelp_initialized_) {
-    ::SymCleanup(process_handle_);
-  }
+  dbghelp_initialized_ = initialized;
 }
 
 SymbolInfo Symbolicator::resolve_win(const void* address) const {
