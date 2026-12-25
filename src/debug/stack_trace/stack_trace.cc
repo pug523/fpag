@@ -24,6 +24,9 @@ void StackTrace::init(StackTraceFrame* frames_buf, usize depth, usize skip) {
   frames_ = frames_buf;
   depth_ = depth;
   skip_ = skip;
+  // A re-initialized trace starts over: a count left from an earlier collect
+  // would describe frames the buffer no longer holds.
+  count_ = 0;
 
   // `FPAG_DCHECK` uses StackTrace, so to avoid infinite recursion we use the
   // raw entry points.
