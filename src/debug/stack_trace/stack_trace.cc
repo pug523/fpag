@@ -60,11 +60,13 @@ void StackTrace::collect_trace() {
   // worst-case reservation is a guess, and one deeply nested template name is
   // enough to overshoot it, so the names are resolved first and the buffer is
   // sized from what they actually need.
+  // Every captured address is the resume point of a call, one past the call
+  // itself, so it is taken back by one to land on the line the frame means.
   const Symbolicator sym;
   std::vector<SymbolInfo> infos;
   infos.reserve(count_);
   for (usize i = 0; i < count_; ++i) {
-    infos.push_back(sym.resolve(raw_addrs[i]));
+    infos.push_back(sym.resolve(static_cast<const u8*>(raw_addrs[i]) - 1));
   }
 
   string_buffer_.clear();
