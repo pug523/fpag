@@ -17,6 +17,7 @@
 #if FPAG_BUILD_FLAG(IS_OS_WIN)
 #include <io.h>
 #else
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -170,5 +171,53 @@ TEST_CASE("Listing a directory names its files and subdirectories", "[io]") {
 }
 
 #endif  // !FPAG_BUILD_FLAG(IS_OS_ASMJS
+
+TEST_CASE("try_read_file hands back the bytes on disk", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_read_");
+  REQUIRE(dir.write_file("program.txt", "fn main() {}\n"));
+
+  std::string out;
+  REQUIRE(try_read_file(dir.join("program.txt"), out));
+  CHECK(out == "fn main() {}\n");
+}
+
+TEST_CASE("try_read_file accepts an empty file", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_read_");
+  REQUIRE(dir.write_file("empty.txt", ""));
+
+  std::string out = "sentinel";
+  REQUIRE(try_read_file(dir.join("empty.txt"), out));
+  CHECK(out.empty());
+}
+
+TEST_CASE("try_read_file refuses an absent path", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_read_");
+
+  std::string out = "sentinel";
+  CHECK(!try_read_file(dir.join("absent.txt"), out));
+  CHECK(out == "sentinel");
+}
+
+TEST_CASE("try_read_file refuses a directory", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_read_");
+  REQUIRE(dir.make_dir("nested"));
+
+  std::string out = "sentinel";
+  CHECK(!try_read_file(dir.join("nested"), out));
+  CHECK(out == "sentinel");
+}
+
+#if FPAG_BUILD_FLAG(IS_OS_POSIX)
+TEST_CASE("try_read_file refuses a file it cannot open", "[io]") {
+  TempDir dir = TempDir::create_unique("fpag_read_");
+  REQUIRE(dir.write_file("denied.txt", "bytes"));
+  const std::string path = dir.join("denied.txt");
+  REQUIRE(::chmod(path.c_str(), 0) == 0);
+
+  std::string out = "sentinel";
+  CHECK(!try_read_file(path, out));
+  CHECK(out == "sentinel");
+}
+#endif
 
 }  // namespace io

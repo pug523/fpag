@@ -320,10 +320,10 @@ isize file_size(const std::string& path) {
   return static_cast<isize>(size);
 }
 
-std::string read_file(const std::string& path) {
+bool try_read_file(const std::string& path, std::string& out) {
   const isize size = file_size(path);
-  if (size <= 0) {
-    return "";
+  if (size < 0) {
+    return false;
   }
 #if FPAG_BUILD_FLAG(IS_OS_WIN)
   const ScopedFd fd(open(path, _O_RDONLY | _O_BINARY));
@@ -331,7 +331,7 @@ std::string read_file(const std::string& path) {
   const ScopedFd fd(open(path, O_RDONLY));
 #endif
   if (!fd.is_valid()) {
-    return "";
+    return false;
   }
 
   std::string result;
@@ -354,9 +354,21 @@ std::string read_file(const std::string& path) {
     }
     total_read += bytes;
   }
-  result.resize(static_cast<usize>(total_read));
+  // The size came from this file moments ago, so a read that falls short
+  // of it failed part way rather than meeting a smaller file: report the
+  // failure instead of handing back bytes a caller would take for the
+  // whole file.
+  if (total_read != size) {
+    return false;
+  }
+  out = std::move(result);
+  return true;
+}
 
-  return result;
+std::string read_file(const std::string& path) {
+  std::string out;
+  (void)try_read_file(path, out);
+  return out;
 }
 
 bool write_file(const std::span<const u8> data,

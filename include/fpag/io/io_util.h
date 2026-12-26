@@ -44,6 +44,13 @@ bool rename_file(const std::string& old_path, const std::string& new_path);
 isize file_size(const std::string& path);
 std::string read_file(const std::string& path);
 
+// Reads the file's bytes, saying when the read did not happen: false
+// names a path that is no readable regular file - absent, denied, or no
+// file at all - or a read that came up short of the size the file
+// itself reported. True hands back exactly the bytes on disk, empty for
+// an empty file.
+bool try_read_file(const std::string& path, std::string& out);
+
 bool write_file(const std::span<const u8> data, const std::string& output_path);
 
 // File descriptors are 0, 1 and 2 on every platform fpag supports, so this
